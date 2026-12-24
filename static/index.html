@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Odometer — Mileage &amp; Maintenance Log</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="brand" aria-label="Odometer">
+            <span class="brand-mark" id="brand-icon" aria-hidden="true"></span>
+            <span class="brand-name">Odometer</span>
+          </div>
+
+          <div class="vehicle-menu-wrap" id="vehicle-menu-wrap">
+            <button
+              type="button"
+              class="vehicle-pill"
+              id="vehicle-trigger"
+              aria-haspopup="menu"
+              aria-expanded="false"
+            >
+              <span class="vehicle-pill-star" id="vehicle-trigger-star" hidden></span>
+              <span class="vehicle-pill-label" id="vehicle-trigger-label">Loading…</span>
+              <span class="vehicle-pill-chevron" id="vehicle-trigger-chevron" aria-hidden="true"></span>
+            </button>
+            <div class="dropdown-menu" id="vehicle-dropdown" role="menu" hidden></div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="segmented" role="group" aria-label="Unit system">
+            <button type="button" class="seg-btn active" id="unit-imperial-btn" data-unit="imperial">mi · gal</button>
+            <button type="button" class="seg-btn" id="unit-metric-btn" data-unit="metric">km · L</button>
+          </div>
+
+          <button
+            type="button"
+            class="icon-btn"
+            id="theme-toggle-btn"
+            aria-label="Toggle light and dark theme"
+            title="Toggle theme"
+          ></button>
+
+          <button type="button" class="btn btn-secondary" id="add-maintenance-btn">
+            <span id="add-maint-icon" aria-hidden="true"></span>
+            <span class="btn-label">Service</span>
+          </button>
+
+          <button type="button" class="btn btn-primary" id="add-fillup-btn">
+            <span id="add-fill-icon" aria-hidden="true"></span>
+            <span class="btn-label">Log Fill-Up</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="context-bar" aria-label="Vehicle overview">
+        <div class="context-heading">
+          <h1 class="vehicle-title" id="vehicle-heading">Loading…</h1>
+          <p class="vehicle-meta" id="vehicle-meta"></p>
+        </div>
+
+        <div class="segmented range-control" role="group" aria-label="Date range">
+          <button type="button" class="seg-btn" data-range="30d">30D</button>
+          <button type="button" class="seg-btn" data-range="90d">90D</button>
+          <button type="button" class="seg-btn" data-range="ytd">YTD</button>
+          <button type="button" class="seg-btn" data-range="1y">1Y</button>
+          <button type="button" class="seg-btn active" data-range="all">All</button>
+        </div>
+      </section>
+
+      <section class="kpi-grid" id="kpi-grid" aria-label="Key metrics"></section>
+
+      <section class="charts-grid" aria-label="Charts">
+        <article class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="eff-chart-title">Fuel Efficiency</h2>
+              <p class="card-subtitle" id="eff-chart-subtitle">Hover or focus any point for tank details</p>
+            </div>
+            <div class="chart-pill-stat" id="eff-chart-stat" hidden></div>
+          </div>
+          <div class="chart-stage" id="efficiency-chart"></div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="sec-chart-title">Fuel Price</h2>
+              <p class="card-subtitle" id="sec-chart-subtitle">Cost per gallon over time</p>
+            </div>
+            <div class="segmented segmented-sm" role="group" aria-label="Secondary chart view">
+              <button type="button" class="seg-btn active" id="chart-mode-price" data-chart-mode="price">Price</button>
+              <button type="button" class="seg-btn" id="chart-mode-monthly" data-chart-mode="monthly">Monthly</button>
+            </div>
+          </div>
+          <div class="chart-stage" id="secondary-chart"></div>
+        </article>
+      </section>
+
+      <section class="card log-card" aria-label="History logs">
+        <div class="log-header">
+          <div class="tabs" role="tablist" aria-label="Log sections">
+            <button
+              type="button"
+              class="tab-btn active"
+              role="tab"
+              id="tab-fillups"
+              aria-selected="true"
+              aria-controls="panel-fillups"
+            >
+              <span>Fuel Log</span>
+              <span class="tab-count" id="fillups-count-badge">0</span>
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-maintenance"
+              aria-selected="false"
+              aria-controls="panel-maintenance"
+            >
+              <span>Maintenance</span>
+              <span class="tab-count" id="maintenance-count-badge">0</span>
+            </button>
+          </div>
+
+          <div class="log-toolbar" id="fillups-toolbar">
+            <input
+              type="search"
+              class="input input-sm toolbar-search"
+              id="fillups-search"
+              placeholder="Search station or notes…"
+              aria-label="Search fill-ups"
+            >
+            <select class="select select-sm" id="fillups-sort" aria-label="Sort fill-ups">
+              <option value="date_desc">Newest first</option>
+              <option value="date_asc">Oldest first</option>
+              <option value="efficiency_desc">Best efficiency</option>
+              <option value="efficiency_asc">Lowest efficiency</option>
+              <option value="cost_desc">Highest cost</option>
+            </select>
+            <a class="btn btn-ghost btn-sm" id="export-fillups-link" href="/api/export/fillups.csv">
+              Export CSV
+            </a>
+          </div>
+
+          <div class="log-toolbar" id="maintenance-toolbar" hidden>
+            <input
+              type="search"
+              class="input input-sm toolbar-search"
+              id="maintenance-search"
+              placeholder="Search shop or summary…"
+              aria-label="Search maintenance"
+            >
+            <select class="select select-sm" id="maintenance-category-filter" aria-label="Filter by category">
+              <option value="">All categories</option>
+            </select>
+            <a class="btn btn-ghost btn-sm" id="export-maintenance-link" href="/api/export/maintenance.csv">
+              Export CSV
+            </a>
+          </div>
+        </div>
+
+        <div id="panel-fillups" role="tabpanel" aria-labelledby="tab-fillups">
+          <div id="fillups-content"></div>
+        </div>
+
+        <div id="panel-maintenance" role="tabpanel" aria-labelledby="tab-maintenance" hidden>
+          <div id="maintenance-content"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slide-over Drawer Backdrop -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+  <!-- Fill-Up Drawer -->
+  <aside
+    class="drawer"
+    id="fillup-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="fillup-drawer-title"
+    hidden
+  >
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title" id="fillup-drawer-title">Log Fill-Up</h2>
+        <p class="drawer-subtitle" id="fillup-drawer-subtitle"></p>
+      </div>
+      <button type="button" class="icon-btn" id="close-fillup-drawer" aria-label="Close"></button>
+    </div>
+
+    <form class="drawer-body" id="fillup-form" novalidate>
+      <div class="field-row">
+        <div class="field">
+          <label class="label" for="fillup-vehicle">Vehicle</label>
+          <select class="select" id="fillup-vehicle" name="vehicle_id" required></select>
+        </div>
+        <div class="field">
+          <label class="label" for="fillup-date">Date</label>
+          <input class="input" type="date" id="fillup-date" name="fill_date" required>
+        </div>
+      </div>
+
+      <div class="field-group-label">Mileage <span class="hint-inline">(enter overall, trip, or both)</span></div>
+      <div class="field-row">
+        <div class="field">
+          <label class="label" for="fillup-odometer" id="fillup-odometer-label">Overall Odometer (mi)</label>
+          <input
+            class="input tabular"
+            type="number"
+            inputmode="decimal"
+            step="0.1"
+            min="0"
+            id="fillup-odometer"
+            name="odometer"
+            placeholder="e.g. 84320"
+          >
+          <span class="field-hint" id="fillup-odometer-hint"></span>
+        </div>
+        <div class="field">
+          <label class="label" for="fillup-trip" id="fillup-trip-label">Trip Distance (mi)</label>
+          <input
+            class="input tabular"
+            type="number"
+            inputmode="decimal"
+            step="0.1"
+            min="0.1"
+            id="fillup-trip"
+            name="trip_distance"
+            placeholder="e.g. 312.5"
+          >
+          <span class="field-hint">Optional if odometer entered</span>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="label" for="fillup-fuel" id="fillup-fuel-label">Fuel Amount (gal)</label>
+          <input
+            class="input tabular"
+            type="number"
+            inputmode="decimal"
+            step="0.001"
+            min="0.001"
+            id="fillup-fuel"
+            name="fuel_amount"
+            placeholder="e.g. 11.42"
+            required
+          >
+        </div>
+        <div class="field">
+          <label class="label" for="fillup-cost">Total Price ($)</label>
+          <input
+            class="input tabular"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            min="0"
+            id="fillup-cost"
+            name="total_cost"
+            placeholder="e.g. 42.15"
+            required
+          >
+        </div>
+      </div>
+
+      <div class="preview-strip" id="fillup-preview" hidden></div>
+
+      <details class="optional-section" id="fillup-optional-details">
+        <summary class="optional-summary">Optional details</summary>
+        <div class="optional-content">
+          <label class="checkbox-row">
+            <input type="checkbox" id="fillup-full-tank" name="is_full_tank" checked>
+            <span>Full tank <span class="hint-inline">(uncheck for partial fill-ups)</span></span>
+          </label>
+          <div class="field">
+            <label class="label" for="fillup-station">Gas station</label>
+            <input class="input" type="text" id="fillup-station" name="station" maxlength="100" placeholder="e.g. Costco, Shell">
+          </div>
+          <div class="field">
+            <label class="label" for="fillup-notes">Notes</label>
+            <textarea class="textarea" id="fillup-notes" name="notes" rows="2" maxlength="500" placeholder="Highway trip, winter blend, etc."></textarea>
+          </div>
+        </div>
+      </details>
+
+      <div class="form-error" id="fillup-form-error" role="alert" hidden></div>
+
+      <div class="drawer-footer">
+        <button type="button" class="btn btn-secondary" id="cancel-fillup-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="save-fillup-btn">Save Fill-Up</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- Maintenance Drawer -->
+  <aside
+    class="drawer"
+    id="maintenance-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="maintenance-drawer-title"
+    hidden
+  >
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title" id="maintenance-drawer-title">Log Maintenance</h2>
+        <p class="drawer-subtitle">Record shop visits, oil changes, repairs &amp; inspections</p>
+      </div>
+      <button type="button" class="icon-btn" id="close-maintenance-drawer" aria-label="Close"></button>
+    </div>
+
+    <form class="drawer-body" id="maintenance-form" novalidate>
+      <div class="field-row">
+        <div class="field">
+          <label class="label" for="maint-vehicle">Vehicle</label>
+          <select class="select" id="maint-vehicle" name="vehicle_id" required></select>
+        </div>
+        <div class="field">
+          <label class="label" for="maint-date">Date</label>
+          <input class="input" type="date" id="maint-date" name="service_date" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="label" for="maint-location">Location / Repair Shop</label>
+        <input class="input" type="text" id="maint-location" name="location" maxlength="120" placeholder="e.g. Main Street Auto, DIY" required>
+      </div>
+
+      <div class="field">
+        <label class="label" for="maint-summary">Summary of Maintenance Performed</label>
+        <textarea class="textarea" id="maint-summary" name="summary" rows="3" maxlength="2000" placeholder="e.g. Full synthetic 0W-20 oil change, filter replaced, tire rotation." required></textarea>
+      </div>
+
+      <details class="optional-section" id="maint-optional-details" open>
+        <summary class="optional-summary">Optional details</summary>
+        <div class="optional-content">
+          <div class="field">
+            <label class="label" for="maint-category">Category</label>
+            <select class="select" id="maint-category" name="category">
+              <option value="">None</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label class="label" for="maint-odometer" id="maint-odometer-label">Odometer (mi)</label>
+              <input class="input tabular" type="number" inputmode="decimal" step="0.1" min="0" id="maint-odometer" name="odometer" placeholder="Optional">
+            </div>
+            <div class="field">
+              <label class="label" for="maint-cost">Cost ($)</label>
+              <input class="input tabular" type="number" inputmode="decimal" step="0.01" min="0" id="maint-cost" name="cost" placeholder="Optional">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="form-error" id="maintenance-form-error" role="alert" hidden></div>
+
+      <div class="drawer-footer">
+        <button type="button" class="btn btn-secondary" id="cancel-maintenance-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="save-maintenance-btn">Save Service</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- Manage Vehicles Drawer -->
+  <aside
+    class="drawer"
+    id="vehicles-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="vehicles-drawer-title"
+    hidden
+  >
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title" id="vehicles-drawer-title">Manage Vehicles</h2>
+        <p class="drawer-subtitle">Choose a primary vehicle to load by default</p>
+      </div>
+      <button type="button" class="icon-btn" id="close-vehicles-drawer" aria-label="Close"></button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="vehicle-list" id="vehicle-manager-list"></div>
+
+      <hr class="divider">
+
+      <form id="vehicle-form" class="vehicle-form" novalidate>
+        <h3 class="section-mini-title" id="vehicle-form-title">Add Vehicle</h3>
+        <div class="field">
+          <label class="label" for="veh-name">Display name</label>
+          <input class="input" type="text" id="veh-name" name="name" maxlength="80" placeholder="e.g. Daily Civic" required>
+        </div>
+        <div class="field-row field-row-3">
+          <div class="field">
+            <label class="label" for="veh-year">Year</label>
+            <input class="input tabular" type="number" id="veh-year" name="year" min="1886" max="2100" placeholder="2022">
+          </div>
+          <div class="field">
+            <label class="label" for="veh-make">Make</label>
+            <input class="input" type="text" id="veh-make" name="make" maxlength="60" placeholder="Honda">
+          </div>
+          <div class="field">
+            <label class="label" for="veh-model">Model</label>
+            <input class="input" type="text" id="veh-model" name="model" maxlength="60" placeholder="Civic">
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="veh-notes">Notes</label>
+          <input class="input" type="text" id="veh-notes" name="notes" maxlength="500" placeholder="Optional license plate, fuel grade, etc.">
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="veh-primary" name="is_primary">
+          <span>Set as primary vehicle</span>
+        </label>
+
+        <div class="form-error" id="vehicle-form-error" role="alert" hidden></div>
+
+        <div class="vehicle-form-actions">
+          <button type="button" class="btn btn-secondary" id="reset-vehicle-form-btn" hidden>Cancel Edit</button>
+          <button type="submit" class="btn btn-primary" id="save-vehicle-btn">Add Vehicle</button>
+        </div>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Lightweight Confirmation Modal -->
+  <div class="modal" id="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+    <h3 class="modal-title" id="confirm-title">Delete entry?</h3>
+    <p class="modal-body" id="confirm-message"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="confirm-cancel-btn">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirm-ok-btn">Delete</button>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
